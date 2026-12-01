@@ -44,20 +44,25 @@ jobs:
       - name: Checkout build repo
         uses: actions/checkout@v4
 
-      - name: Create build mount directory
-        run: mkdir -p /home/runner/los19
-
-      - name: Maximize runner disk space
-        uses: easimon/maximize-build-space@v10
-        with:
-          build-mount-path: /home/runner/los19
-          root-reserve-mb: 3072
-          swap-size-mb: 1024
-          remove-dotnet: 'true'
-          remove-android: 'true'
-          remove-haskell: 'true'
-          remove-codeql: 'true'
-          remove-docker-images: 'true'
+      - name: Free runner disk space directly (no LVM loop files)
+        run: |
+          df -h
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/share/swift \
+            /usr/local/share/powershell \
+            /usr/local/share/chromium \
+            /usr/local/julia* || true
+          sudo docker system prune -af || true
+          sudo apt-get clean
+          sudo mkdir -p /home/runner/los19 /mnt/tmp /mnt/split
+          sudo chown -R "$(id -u):$(id -g)" /home/runner/los19 /mnt/tmp /mnt/split
+          df -h
 
       - name: Configure zRAM to avoid OOM without wasting SSD
         run: |
@@ -68,7 +73,6 @@ jobs:
             sudo swapon -p 100 /dev/zram0
           fi
           free -h
-          df -h
 
       - name: Install Android 12 build dependencies
         run: |
