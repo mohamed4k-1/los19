@@ -44,11 +44,15 @@ jobs:
       - name: Checkout build repo
         uses: actions/checkout@v4
 
+      - name: Create build mount directory
+        run: mkdir -p /home/runner/los19
+
       - name: Maximize runner disk space
         uses: easimon/maximize-build-space@v10
         with:
-          root-reserve-mb: 512
-          swap-size-mb: 2048
+          build-mount-path: /home/runner/los19
+          root-reserve-mb: 3072
+          swap-size-mb: 1024
           remove-dotnet: 'true'
           remove-android: 'true'
           remove-haskell: 'true'
@@ -88,13 +92,12 @@ jobs:
 
       - name: Sync LineageOS 19.1 and karatep trees
         run: |
-          mkdir -p "$HOME/los19"
-          cd "$HOME/los19"
-          repo init -u https://github.com/LineageOS/android.git -b lineage-19.1 --depth=1 --no-clone-bundle --git-lfs
+          cd /home/runner/los19
+          repo init -u https://github.com/LineageOS/android.git -b lineage-19.1 --depth=1 --git-lfs
           mkdir -p .repo/local_manifests
           cp "${{ github.workspace }}/local_manifests/karatep.xml" .repo/local_manifests/karatep.xml
           repo sync -c -j8 --force-sync --no-clone-bundle --no-tags --optimized-fetch
-          python3 "${{ github.workspace }}/scripts/apply_patches.py" "$HOME/los19"
+          python3 "${{ github.workspace }}/scripts/apply_patches.py" /home/runner/los19
 
       - name: Build LineageOS 19.1 (${{ github.event.inputs.build_target }})
         env:
@@ -103,28 +106,28 @@ jobs:
           WITH_DEXPREOPT_FLAG: ${{ github.event.inputs.with_dexpreopt }}
           BUILD_USERNAME: ${{ github.actor }}
         run: |
-          bash "${{ github.workspace }}/scripts/build.sh" "$HOME/los19"
+          bash "${{ github.workspace }}/scripts/build.sh" /home/runner/los19
 
       - name: Upload error.log on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: error-log-${{ github.run_id }}
-          path: ~/los19/out/error.log
+          path: /home/runner/los19/out/error.log
           if-no-files-found: ignore
 
       - name: Prepare release artifacts
         if: success()
         id: artifacts
         run: |
-          mkdir -p "${{ github.workspace }}/release_out"
-          OUT_DIR="$HOME/los19/out/target/product/karatep"
+          mkdir -p /home/runner/los19/release_out
+          OUT_DIR="/home/runner/los19/out/target/product/karatep"
           for f in "$OUT_DIR"/lineage-19.1-*.zip "$OUT_DIR"/boot.img "$OUT_DIR"/recovery.img "$OUT_DIR"/vendor.img; do
             if [ -f "$f" ]; then
-              cp -v "$f" "${{ github.workspace }}/release_out/"
+              mv -v "$f" /home/runner/los19/release_out/
             fi
           done
-          ls -lh "${{ github.workspace }}/release_out"
+          ls -lh /home/runner/los19/release_out
 
       - name: Publish GitHub Release
         if: success()
@@ -133,4 +136,4 @@ jobs:
           tag_name: karatep-${{ github.event.inputs.build_target }}-${{ github.run_id }}
           name: "LineageOS 19.1 karatep (${{ github.event.inputs.build_target }} #${{ github.run_number }})"
           prerelease: true
-          files: release_out/*
+          files: /home/runner/los19/release_out/*
