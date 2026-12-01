@@ -31,6 +31,10 @@
            revision="refs/heads/lineage-19.1"
            clone-depth="1" />
 
+  <!-- Skip heavy emulator/qemu prebuilts unused for device builds -->
+  <remove-project name="platform/prebuilts/android-emulator" />
+  <remove-project name="platform/prebuilts/qemu-kernel" />
+
   <!-- Extra LineageOS dependency required by karate-common -->
   <project path="hardware/sony/timekeep"
            name="android_hardware_sony_timekeep"
