@@ -8,14 +8,15 @@ on:
   workflow_dispatch:
     inputs:
       build_target:
-        description: "Make target (bootimage/vendorimage for fast bring-up checks, bacon for full zip)"
+        description: "Primary Make/Ninja target (e.g. bootimage, vendorimage, camera.msm8937, bacon)"
         required: true
-        default: "bootimage"
-        type: choice
-        options:
-          - "bootimage"
-          - "vendorimage"
-          - "bacon"
+        default: "bacon"
+        type: string
+      precheck_targets:
+        description: "Optional space-separated targets built first in same out/ before build_target"
+        required: false
+        default: ""
+        type: string
       build_type:
         description: "Build variant"
         required: true
@@ -117,6 +118,7 @@ jobs:
 
       - name: Build LineageOS 19.1 (${{ github.event.inputs.build_target }})
         env:
+          PRECHECK_TARGETS: ${{ github.event.inputs.precheck_targets }}
           BUILD_TARGET: ${{ github.event.inputs.build_target }}
           BUILD_TYPE: ${{ github.event.inputs.build_type }}
           WITH_DEXPREOPT_FLAG: ${{ github.event.inputs.with_dexpreopt }}
@@ -135,6 +137,8 @@ jobs:
       - name: Prepare release artifacts
         if: success()
         id: artifacts
+        env:
+          RAW_TARGET: ${{ github.event.inputs.build_target }}
         run: |
           mkdir -p /home/runner/los19/release_out
           OUT_DIR="/home/runner/los19/out/target/product/karatep"
@@ -143,13 +147,21 @@ jobs:
               mv -v "$f" /home/runner/los19/release_out/
             fi
           done
-          ls -lh /home/runner/los19/release_out
+          TAG_TARGET="$(printf '%s' "$RAW_TARGET" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-//;s/-$//')"
+          echo "tag_target=${TAG_TARGET:-custom}" >> "$GITHUB_OUTPUT"
+          if [ -n "$(ls -A /home/runner/los19/release_out 2>/dev/null)" ]; then
+            echo "has_files=true" >> "$GITHUB_OUTPUT"
+            ls -lh /home/runner/los19/release_out
+          else
+            echo "has_files=false" >> "$GITHUB_OUTPUT"
+            echo "No release images/zips produced (module-only check)."
+          fi
 
       - name: Publish GitHub Release
-        if: success()
+        if: success() && steps.artifacts.outputs.has_files == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: karatep-${{ github.event.inputs.build_target }}-${{ github.run_id }}
-          name: "LineageOS 19.1 karatep (${{ github.event.inputs.build_target }} #${{ github.run_number }})"
+          tag_name: karatep-${{ steps.artifacts.outputs.tag_target }}-${{ github.run_id }}
+          name: "LineageOS 19.1 karatep (${{ steps.artifacts.outputs.tag_target }} #${{ github.run_number }})"
           prerelease: true
           files: /home/runner/los19/release_out/*

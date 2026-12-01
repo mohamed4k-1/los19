@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROM_DIR="${1:?Usage: build.sh <rom_dir>}"
+PRECHECK_TARGETS="${PRECHECK_TARGETS:-}"
 BUILD_TARGET="${BUILD_TARGET:-bacon}"
 BUILD_TYPE="${BUILD_TYPE:-userdebug}"
 WITH_DEXPREOPT_FLAG="${WITH_DEXPREOPT_FLAG:-false}"
@@ -46,8 +47,15 @@ set +u
 source build/envsetup.sh
 lunch "lineage_karatep-${BUILD_TYPE}"
 
+if [[ -n "$PRECHECK_TARGETS" ]]; then
+    echo "==> Building precheck targets first: ${PRECHECK_TARGETS} with -j${JOBS}"
+    # Intentional word splitting so multiple targets can be passed.
+    mka -j"${JOBS}" ${PRECHECK_TARGETS}
+fi
+
 echo "==> Building target: ${BUILD_TARGET} with -j${JOBS}"
-mka -j"${JOBS}" "${BUILD_TARGET}"
+# Intentional word splitting so multiple space-separated targets work.
+mka -j"${JOBS}" ${BUILD_TARGET}
 
 echo "==> Build finished. Disk usage:"
 df -h .
