@@ -55,24 +55,24 @@ jobs:
             /opt/ghc \
             /opt/hostedtoolcache/CodeQL \
             /usr/share/swift \
+            /usr/local/share/boost \
             /usr/local/share/powershell \
             /usr/local/share/chromium \
             /usr/local/julia* || true
           sudo docker system prune -af || true
           sudo apt-get clean
-          sudo mkdir -p /home/runner/los19 /mnt/tmp /mnt/split
-          sudo chown -R "$(id -u):$(id -g)" /home/runner/los19 /mnt/tmp /mnt/split
+          sudo mkdir -p /home/runner/los19
+          sudo chown -R "$(id -u):$(id -g)" /home/runner/los19
           df -h
 
-      - name: Configure zRAM to avoid OOM without wasting SSD
+      - name: Configure 16G swapfile to prevent Soong/LLD OOM
         run: |
-          sudo modprobe zram || true
-          if [ -e /sys/block/zram0/disksize ]; then
-            echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null
-            sudo mkswap /dev/zram0
-            sudo swapon -p 100 /dev/zram0
-          fi
+          sudo fallocate -l 16G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
           free -h
+          df -h /
 
       - name: Install Android 12 build dependencies
         run: |
