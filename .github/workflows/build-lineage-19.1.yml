@@ -1,0 +1,136 @@
+name: Build LineageOS 19.1 (karatep)
+
+permissions:
+  contents: write
+  actions: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_target:
+        description: "Make target (bootimage/vendorimage for fast bring-up checks, bacon for full zip)"
+        required: true
+        default: "bootimage"
+        type: choice
+        options:
+          - "bootimage"
+          - "vendorimage"
+          - "bacon"
+      build_type:
+        description: "Build variant"
+        required: true
+        default: "userdebug"
+        type: choice
+        options:
+          - "userdebug"
+          - "user"
+          - "eng"
+      with_dexpreopt:
+        description: "Enable dexpreopt (false saves disk space & build time)"
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+jobs:
+  build:
+    name: Build LineageOS 19.1 for karatep
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout build repo
+        uses: actions/checkout@v4
+
+      - name: Maximize runner disk space
+        uses: easimon/maximize-build-space@v10
+        with:
+          root-reserve-mb: 512
+          swap-size-mb: 2048
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+
+      - name: Configure zRAM to avoid OOM without wasting SSD
+        run: |
+          sudo modprobe zram || true
+          if [ -e /sys/block/zram0/disksize ]; then
+            echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null
+            sudo mkswap /dev/zram0
+            sudo swapon -p 100 /dev/zram0
+          fi
+          free -h
+          df -h
+
+      - name: Install Android 12 build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
+            lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev \
+            libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush \
+            rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
+          mkdir -p ~/bin
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
+          chmod a+x ~/bin/repo
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Configure git identity
+        run: |
+          git config --global user.name "${{ github.actor }}"
+          git config --global user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          git config --global color.ui false
+
+      - name: Sync LineageOS 19.1 and karatep trees
+        run: |
+          mkdir -p "$HOME/los19"
+          cd "$HOME/los19"
+          repo init -u https://github.com/LineageOS/android.git -b lineage-19.1 --depth=1 --no-clone-bundle --git-lfs
+          mkdir -p .repo/local_manifests
+          cp "${{ github.workspace }}/local_manifests/karatep.xml" .repo/local_manifests/karatep.xml
+          repo sync -c -j8 --force-sync --no-clone-bundle --no-tags --optimized-fetch
+          python3 "${{ github.workspace }}/scripts/apply_patches.py" "$HOME/los19"
+
+      - name: Build LineageOS 19.1 (${{ github.event.inputs.build_target }})
+        env:
+          BUILD_TARGET: ${{ github.event.inputs.build_target }}
+          BUILD_TYPE: ${{ github.event.inputs.build_type }}
+          WITH_DEXPREOPT_FLAG: ${{ github.event.inputs.with_dexpreopt }}
+          BUILD_USERNAME: ${{ github.actor }}
+        run: |
+          bash "${{ github.workspace }}/scripts/build.sh" "$HOME/los19"
+
+      - name: Upload error.log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: error-log-${{ github.run_id }}
+          path: ~/los19/out/error.log
+          if-no-files-found: ignore
+
+      - name: Prepare release artifacts
+        if: success()
+        id: artifacts
+        run: |
+          mkdir -p "${{ github.workspace }}/release_out"
+          OUT_DIR="$HOME/los19/out/target/product/karatep"
+          for f in "$OUT_DIR"/lineage-19.1-*.zip "$OUT_DIR"/boot.img "$OUT_DIR"/recovery.img "$OUT_DIR"/vendor.img; do
+            if [ -f "$f" ]; then
+              cp -v "$f" "${{ github.workspace }}/release_out/"
+            fi
+          done
+          ls -lh "${{ github.workspace }}/release_out"
+
+      - name: Publish GitHub Release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: karatep-${{ github.event.inputs.build_target }}-${{ github.run_id }}
+          name: "LineageOS 19.1 karatep (${{ github.event.inputs.build_target }} #${{ github.run_number }})"
+          prerelease: true
+          files: release_out/*

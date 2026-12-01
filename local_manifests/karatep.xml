@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote name="mohamed4k-1"
+          fetch="https://github.com/mohamed4k-1/" />
+
+  <remote name="lineage"
+          fetch="https://github.com/LineageOS/" />
+
+  <!-- Lenovo K6 Note (karatep) LineageOS 19.1 trees -->
+  <project path="device/lenovo/karatep"
+           name="android_device_lenovo_karatep"
+           remote="mohamed4k-1"
+           revision="refs/heads/lineage-19.1"
+           clone-depth="1" />
+
+  <project path="device/lenovo/karate-common"
+           name="android_device_lenovo_karate-common"
+           remote="mohamed4k-1"
+           revision="refs/heads/lineage-19.1"
+           clone-depth="1" />
+
+  <project path="kernel/lenovo/msm8937"
+           name="android_kernel_lenovo_msm8937"
+           remote="mohamed4k-1"
+           revision="refs/heads/lineage-19.1"
+           clone-depth="1" />
+
+  <project path="vendor/lenovo"
+           name="proprietary_vendor_lenovo"
+           remote="mohamed4k-1"
+           revision="refs/heads/lineage-19.1"
+           clone-depth="1" />
+
+  <!-- Extra LineageOS dependency required by karate-common -->
+  <project path="hardware/sony/timekeep"
+           name="android_hardware_sony_timekeep"
+           remote="lineage"
+           revision="refs/heads/lineage-19.1"
+           clone-depth="1" />
+</manifest>
