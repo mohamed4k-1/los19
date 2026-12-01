@@ -34,7 +34,6 @@
   <!-- Skip heavy unused prebuilts, CTS, darwin tools, and virtual kernels -->
   <remove-project name="platform/prebuilts/android-emulator" />
   <remove-project name="platform/prebuilts/qemu-kernel" />
-  <remove-project name="LineageOS/android_cts" />
   <remove-project name="device/google/cuttlefish_prebuilts" />
   <remove-project name="platform/prebuilts/fuchsia_sdk" />
   <remove-project name="platform/prebuilts/bazel/darwin-x86_64" />
