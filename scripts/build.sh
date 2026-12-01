@@ -14,29 +14,7 @@ rm -rf prebuilts/*/darwin-x86 prebuilts/clang/host/darwin-x86
 rm -rf hardware/qcom-caf/msm8953 hardware/qcom-caf/msm8998 \
        hardware/qcom-caf/sdm845 hardware/qcom-caf/sm8150 \
        hardware/qcom-caf/sm8250 hardware/qcom-caf/sm8350
-rm -rf cts
-
-# Offload static prebuilts + TMPDIR onto /mnt via bind mounts (not symlinks, so Soong walks them)
-MNT_AVAIL_KB=$(df --output=avail /mnt | tail -n 1 | tr -d ' ')
-if [[ "${MNT_AVAIL_KB:-0}" -ge 6291456 ]]; then
-    mkdir -p /mnt/tmp /mnt/split
-    export TMPDIR=/mnt/tmp
-    RESERVE_KB=2097152 # keep 2 GB free on /mnt for TMPDIR
-    for d in prebuilts/clang prebuilts/vndk; do
-        if [[ -d "$d" ]] && ! mountpoint -q "$d"; then
-            DIR_KB=$(du -sk "$d" | awk '{print $1}')
-            MNT_NOW_KB=$(df --output=avail /mnt | tail -n 1 | tr -d ' ')
-            if (( DIR_KB + RESERVE_KB < MNT_NOW_KB )); then
-                mkdir -p "/mnt/split/$(dirname "$d")"
-                mv "$d" "/mnt/split/$d"
-                mkdir -p "$d"
-                sudo mount --bind "/mnt/split/$d" "$d"
-                echo "Bind-mounted $d ($((DIR_KB / 1024)) MiB) onto /mnt"
-            fi
-        fi
-    done
-fi
-df -h . /mnt
+df -h .
 
 export BUILD_USERNAME="${BUILD_USERNAME:-mohamed4k-1}"
 export BUILD_HOSTNAME="github-actions"
