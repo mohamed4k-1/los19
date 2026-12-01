@@ -156,11 +156,20 @@ def patch_libprocessgroup(root: Path) -> None:
     replace_once(target, old, new, "cgroup2 unsupported by kernel")
 
 
+def patch_soong_debug_info(root: Path) -> None:
+    """Use -gline-tables-only globally so out/ fits on GitHub runners without full DWARF bloat."""
+    target = root / "build/soong/cc/config/global.go"
+    old = '\t\t"-O2",\n\t\t"-g",\n\t\t"-fdebug-info-for-profiling",'
+    new = '\t\t"-O2",\n\t\t"-gline-tables-only",\n\t\t"-fdebug-info-for-profiling",'
+    replace_once(target, old, new, '"-gline-tables-only"')
+
+
 def main() -> int:
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     patch_bpfloader(root)
     patch_netd(root)
     patch_libprocessgroup(root)
+    patch_soong_debug_info(root)
     return 0
 
 
