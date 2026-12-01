@@ -54,24 +54,36 @@ jobs:
             /usr/share/dotnet \
             /usr/local/lib/android \
             /opt/ghc \
-            /opt/hostedtoolcache/CodeQL \
-            /opt/hostedtoolcache/go \
-            /opt/hostedtoolcache/Ruby \
-            /opt/hostedtoolcache/PyPy \
-            /opt/hostedtoolcache/node \
+            /opt/hostedtoolcache/* \
+            /opt/az \
+            /opt/microsoft \
+            /usr/share/az_* \
             /usr/share/swift \
             /usr/share/miniconda \
             /usr/lib/jvm \
+            /usr/lib/google-cloud-sdk \
+            /usr/lib/mono \
             /usr/local/lib/node_modules \
             /usr/local/aws-cli \
             /usr/local/share/boost \
             /usr/local/share/powershell \
             /usr/local/share/chromium \
+            /usr/local/share/vcpkg \
+            /usr/local/share/phantomjs* \
+            /usr/local/share/edge_driver \
+            /usr/local/share/chromedriver \
+            /usr/local/share/gecko_driver \
+            /usr/local/.ghcup \
+            /usr/local/sqlpackage \
             /usr/share/gradle* \
             /usr/share/apache-maven* \
+            /usr/share/rust \
+            /usr/share/doc/* \
+            /usr/share/man/* \
             /usr/local/julia* || true
           sudo docker system prune -af || true
           sudo apt-get clean
+          sudo rm -rf /var/cache/apt/archives/* || true
           sudo mkdir -p /home/runner/los19
           sudo chown -R "$(id -u):$(id -g)" /home/runner/los19
           df -h
@@ -82,6 +94,7 @@ jobs:
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
           sudo swapon /swapfile
+          sudo sysctl -w vm.swappiness=20 || true
           free -h
           df -h /
 

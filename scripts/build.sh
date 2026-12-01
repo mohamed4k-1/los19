@@ -40,8 +40,15 @@ if [[ "$WITH_DEXPREOPT_FLAG" == "false" ]]; then
     export WITH_DEXPREOPT=false
 fi
 
-# Keep ninja parallelism conservative for 16 GB RAM runners
-JOBS="$(nproc --all)"
+# Keep ninja parallelism conservative for 16 GB RAM runners so LLD/javac do not OOM the runner
+CPU_COUNT="$(nproc --all)"
+MEM_KB="$(awk '/MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+if [[ "$MEM_KB" -gt 0 && "$MEM_KB" -le 18874368 && "$CPU_COUNT" -ge 4 ]]; then
+    JOBS="$((CPU_COUNT - 1))"
+else
+    JOBS="$CPU_COUNT"
+fi
+free -h || true
 
 set +u
 source build/envsetup.sh
