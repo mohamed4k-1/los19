@@ -64,6 +64,14 @@ echo "==> Building target: ${BUILD_TARGET} with -j${JOBS}"
 # Intentional word splitting so multiple space-separated targets work.
 run_mka ${BUILD_TARGET}
 
+if [[ " ${BUILD_TARGET} " == *" vendorimage"* ]]; then
+    echo "==> Verifying vendor VINTF manifest via checkvintf..."
+    run_mka checkvintf
+    "${ANDROID_HOST_OUT}/bin/checkvintf" --check-one \
+        --dirmap "/vendor:${ANDROID_PRODUCT_OUT}/vendor" \
+        --property ro.boot.product.vendor.sku=
+fi
+
 echo "==> Build finished. Disk usage:"
 df -h .
 ls -lh out/target/product/karatep/*.img out/target/product/karatep/lineage-*.zip 2>/dev/null || true
