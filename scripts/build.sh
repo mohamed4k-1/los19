@@ -40,14 +40,8 @@ if [[ "$WITH_DEXPREOPT_FLAG" == "false" ]]; then
     export WITH_DEXPREOPT=false
 fi
 
-# Keep ninja parallelism conservative for 16 GB RAM runners so LLD/javac do not OOM the runner
-CPU_COUNT="$(nproc --all)"
-MEM_KB="$(awk '/MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
-if [[ "$MEM_KB" -gt 0 && "$MEM_KB" -le 18874368 && "$CPU_COUNT" -ge 4 ]]; then
-    JOBS="$((CPU_COUNT - 1))"
-else
-    JOBS="$CPU_COUNT"
-fi
+# Use all runner cores (-j4 on 4-vCPU runners); -gline-tables-only + 8G swap keep linker RAM in bounds
+JOBS="$(nproc --all)"
 free -h || true
 
 set +u
