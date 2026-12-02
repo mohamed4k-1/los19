@@ -80,6 +80,9 @@ jobs:
             /usr/share/rust \
             /usr/share/doc/* \
             /usr/share/man/* \
+            /usr/share/info/* \
+            /var/lib/snapd \
+            /snap \
             /usr/local/julia* || true
           sudo docker system prune -af || true
           sudo apt-get clean
@@ -88,9 +91,9 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" /home/runner/los19
           df -h
 
-      - name: Configure 8G swapfile to prevent Soong/LLD OOM
+      - name: Configure 5G swapfile to prevent Soong/LLD OOM
         run: |
-          sudo fallocate -l 8G /swapfile
+          sudo fallocate -l 5G /swapfile
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
           sudo swapon /swapfile
