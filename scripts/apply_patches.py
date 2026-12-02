@@ -157,16 +157,16 @@ def patch_libprocessgroup(root: Path) -> None:
 
 
 def patch_soong_debug_info(root: Path) -> None:
-    """Use -g0 globally and in ART so out/ fits on GitHub runners without DWARF bloat."""
+    """Use -gline-tables-only globally and in ART (keeps ARM CFI directives while saving disk)."""
     target = root / "build/soong/cc/config/global.go"
     old = '\t\t"-O2",\n\t\t"-g",\n\t\t"-fdebug-info-for-profiling",'
-    new = '\t\t"-O2",\n\t\t"-g0",'
-    replace_once(target, old, new, '"-g0"')
+    new = '\t\t"-O2",\n\t\t"-gline-tables-only",'
+    replace_once(target, old, new, '"-gline-tables-only"')
 
     art_bp = root / "art/build/Android.bp"
     old_art = '        "-fno-rtti",\n        "-ggdb3",\n        "-Wall",'
-    new_art = '        "-fno-rtti",\n        "-g0",\n        "-Wall",'
-    replace_once(art_bp, old_art, new_art, '"-g0"')
+    new_art = '        "-fno-rtti",\n        "-gline-tables-only",\n        "-Wall",'
+    replace_once(art_bp, old_art, new_art, '"-gline-tables-only"')
 
 
 def main() -> int:
