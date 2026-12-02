@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROM_DIR="${1:?Usage: build.sh <rom_dir>}"
 PRECHECK_TARGETS="${PRECHECK_TARGETS:-}"
 BUILD_TARGET="${BUILD_TARGET:-bacon}"
@@ -48,15 +49,20 @@ set +u
 source build/envsetup.sh
 lunch "lineage_karatep-${BUILD_TYPE}"
 
+run_mka() {
+    # Stream through quiet log filter so GitHub UI never truncates while pipefail preserves mka status.
+    mka -j"${JOBS}" "$@" 2>&1 | python3 -u "${SCRIPT_DIR}/filter_mka_log.py"
+}
+
 if [[ -n "$PRECHECK_TARGETS" ]]; then
     echo "==> Building precheck targets first: ${PRECHECK_TARGETS} with -j${JOBS}"
     # Intentional word splitting so multiple targets can be passed.
-    mka -j"${JOBS}" ${PRECHECK_TARGETS}
+    run_mka ${PRECHECK_TARGETS}
 fi
 
 echo "==> Building target: ${BUILD_TARGET} with -j${JOBS}"
 # Intentional word splitting so multiple space-separated targets work.
-mka -j"${JOBS}" ${BUILD_TARGET}
+run_mka ${BUILD_TARGET}
 
 echo "==> Build finished. Disk usage:"
 df -h .
