@@ -158,9 +158,15 @@ jobs:
         run: |
           mkdir -p /home/runner/los19/release_out
           OUT_DIR="/home/runner/los19/out/target/product/karatep"
-          for f in "$OUT_DIR"/lineage-19.1-*.zip "$OUT_DIR"/boot.img "$OUT_DIR"/recovery.img "$OUT_DIR"/vendor.img; do
+          for f in "$OUT_DIR"/lineage-19.1-*.zip "$OUT_DIR"/boot.img "$OUT_DIR"/recovery.img "$OUT_DIR"/vendor.img "$OUT_DIR"/system.img; do
             if [ -f "$f" ]; then
               mv -v "$f" /home/runner/los19/release_out/
+            fi
+          done
+          for f in /home/runner/los19/release_out/*.img; do
+            if [ -f "$f" ] && [ "$(stat -c%s "$f")" -gt 2000000000 ]; then
+              echo "Compressing $(basename "$f") (>2GB) for GitHub Release asset limit..."
+              gzip -1 "$f"
             fi
           done
           TAG_TARGET="$(printf '%s' "$RAW_TARGET" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-//;s/-$//')"
