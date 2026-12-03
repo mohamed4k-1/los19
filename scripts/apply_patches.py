@@ -169,12 +169,31 @@ def patch_soong_debug_info(root: Path) -> None:
     replace_once(art_bp, old_art, new_art, '"-gline-tables-only"')
 
 
+def patch_lineage_health(root: Path) -> None:
+    """Prevent NPE in ChargingControlController when Lineage Health HAL is absent."""
+    target = (
+        root
+        / "lineage-sdk/lineage/lib/main/java/org/lineageos/platform/internal/health/ChargingControlController.java"
+    )
+    old = """    public boolean isChargingModeSupported(int mode) {
+        try {
+            return (mChargingControl.getSupportedMode() & mode) != 0;"""
+    new = """    public boolean isChargingModeSupported(int mode) {
+        if (mChargingControl == null) {
+            return false;
+        }
+        try {
+            return (mChargingControl.getSupportedMode() & mode) != 0;"""
+    replace_once(target, old, new, "if (mChargingControl == null)")
+
+
 def main() -> int:
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     patch_bpfloader(root)
     patch_netd(root)
     patch_libprocessgroup(root)
     patch_soong_debug_info(root)
+    patch_lineage_health(root)
     return 0
 
 
