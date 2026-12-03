@@ -1,0 +1,59 @@
+name: Package TWRP Flashable Zip (karatep)
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      boot_run_id:
+        description: "Optional bootimage run ID (leave empty for latest)"
+        required: false
+        default: ""
+        type: string
+      vendor_run_id:
+        description: "Optional vendorimage run ID (leave empty for latest)"
+        required: false
+        default: ""
+        type: string
+      system_run_id:
+        description: "Optional systemimage run ID (leave empty for latest)"
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  package:
+    name: Package lineageos-19.1-karatep.zip
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout build repo
+        uses: actions/checkout@v4
+
+      - name: Free space and install sparse/zip tools
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+          sudo apt-get update
+          sudo apt-get install -y android-sdk-libsparse-utils zip gzip
+          df -h
+
+      - name: Package lineageos-19.1-karatep.zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BOOT_RUN_ID: ${{ github.event.inputs.boot_run_id }}
+          VENDOR_RUN_ID: ${{ github.event.inputs.vendor_run_id }}
+          SYSTEM_RUN_ID: ${{ github.event.inputs.system_run_id }}
+        run: |
+          mkdir -p /tmp/twrp_work /tmp/twrp_out
+          python3 "${{ github.workspace }}/scripts/package_twrp_zip.py" /tmp/twrp_work /tmp/twrp_out/lineageos-19.1-karatep.zip
+
+      - name: Publish TWRP Zip Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: karatep-twrp-${{ github.run_id }}
+          name: "LineageOS 19.1 karatep TWRP (#${{ github.run_number }})"
+          body_path: /tmp/twrp_work/release_notes.txt
+          prerelease: true
+          files: /tmp/twrp_out/lineageos-19.1-karatep.zip
