@@ -34,8 +34,20 @@ df -h .
 
 export BUILD_USERNAME="${BUILD_USERNAME:-mohamed4k-1}"
 export BUILD_HOSTNAME="github-actions"
-export USE_CCACHE=0
+export USE_CCACHE="${USE_CCACHE:-1}"
+export CCACHE_EXEC="${CCACHE_EXEC:-$(command -v ccache || true)}"
+export CCACHE_DIR="${CCACHE_DIR:-/home/runner/.ccache}"
+export CCACHE_COMPILERCHECK=content
+export CCACHE_SLOPPINESS=time_macros,include_file_mtime,file_macro
+export CCACHE_NOHASHDIR=1
 export WITHOUT_CHECK_API=true
+
+if [[ "$USE_CCACHE" == "1" ]] && [[ -n "$CCACHE_EXEC" ]]; then
+    mkdir -p "$CCACHE_DIR"
+    "$CCACHE_EXEC" -M 4.5G >/dev/null
+    "$CCACHE_EXEC" -o compression=true -o compression_level=6 >/dev/null
+    "$CCACHE_EXEC" -s || true
+fi
 
 if [[ "$WITH_DEXPREOPT_FLAG" == "false" ]]; then
     export WITH_DEXPREOPT=false
@@ -74,4 +86,7 @@ fi
 
 echo "==> Build finished. Disk usage:"
 df -h .
+if [[ "$USE_CCACHE" == "1" ]] && [[ -n "$CCACHE_EXEC" ]]; then
+    "$CCACHE_EXEC" -s || true
+fi
 ls -lh out/target/product/karatep/*.img out/target/product/karatep/lineage-*.zip 2>/dev/null || true

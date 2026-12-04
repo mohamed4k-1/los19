@@ -45,6 +45,11 @@ jobs:
       - name: Checkout build repo
         uses: actions/checkout@v4
 
+      - name: Print runner CPU and memory info
+        run: |
+          lscpu | grep -E "Model name|CPU\(s\)|MHz" || true
+          free -h
+
       - name: Free runner disk space directly (no LVM loop files)
         run: |
           df -h
@@ -123,6 +128,14 @@ jobs:
           git config --global user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
           git config --global color.ui false
 
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-los19-karatep-${{ github.run_id }}
+          restore-keys: |
+            ccache-los19-karatep-
+
       - name: Sync LineageOS 19.1 and karatep trees
         run: |
           cd /home/runner/los19
@@ -133,6 +146,7 @@ jobs:
           python3 "${{ github.workspace }}/scripts/apply_patches.py" /home/runner/los19
 
       - name: Build LineageOS 19.1 (${{ github.event.inputs.build_target }})
+        timeout-minutes: 330
         env:
           PRECHECK_TARGETS: ${{ github.event.inputs.precheck_targets }}
           BUILD_TARGET: ${{ github.event.inputs.build_target }}
@@ -141,6 +155,13 @@ jobs:
           BUILD_USERNAME: ${{ github.actor }}
         run: |
           bash "${{ github.workspace }}/scripts/build.sh" /home/runner/los19
+
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-los19-karatep-${{ github.run_id }}
 
       - name: Upload error.log on failure
         if: failure()
