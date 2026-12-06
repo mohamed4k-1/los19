@@ -1,0 +1,94 @@
+name: Build Kernel Only (Fast Check)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo:
+        description: "Kernel repository (owner/repo)"
+        required: true
+        default: "mohamed4k-1/k6_4.9"
+        type: string
+      kernel_branch:
+        description: "Kernel branch"
+        required: true
+        default: "lineage-19.1"
+        type: string
+      defconfig:
+        description: "Kernel defconfig"
+        required: true
+        default: "karatep-perf_defconfig"
+        type: string
+
+jobs:
+  build_kernel:
+    name: Build Kernel (${{ github.event.inputs.defconfig }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex git \
+            libelf-dev libssl-dev make xz-utils zip python-is-python3
+          sudo rm -rf /var/lib/apt/lists/*
+
+      - name: Restore kernel ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-k49-${{ github.run_id }}
+          restore-keys: |
+            ccache-k49-
+
+      - name: Checkout kernel and toolchains
+        run: |
+          mkdir -p /home/runner/kbuild/toolchains
+          git clone --depth=1 -b "${{ github.event.inputs.kernel_branch }}" \
+            "https://github.com/${{ github.event.inputs.kernel_repo }}.git" \
+            /home/runner/kbuild/kernel
+          git clone --depth=1 -b lineage-20.0 \
+            https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git \
+            /home/runner/kbuild/toolchains/clang
+          git clone --depth=1 -b lineage-19.1 \
+            https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9.git \
+            /home/runner/kbuild/toolchains/gcc64
+          git clone --depth=1 -b lineage-19.1 \
+            https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9.git \
+            /home/runner/kbuild/toolchains/gcc32
+
+      - name: Build kernel Image.gz-dtb
+        run: |
+          cd /home/runner/kbuild/kernel
+          export PATH="/home/runner/kbuild/toolchains/clang/bin:/home/runner/kbuild/toolchains/gcc64/bin:/home/runner/kbuild/toolchains/gcc32/bin:$PATH"
+          export LD_LIBRARY_PATH="/home/runner/kbuild/toolchains/clang/lib64:${LD_LIBRARY_PATH:-}"
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export KBUILD_BUILD_USER="${{ github.actor }}"
+          export KBUILD_BUILD_HOST="github-actions"
+
+          make O=/home/runner/kbuild/out ARCH=arm64 "${{ github.event.inputs.defconfig }}"
+          make -j"$(nproc)" \
+            O=/home/runner/kbuild/out \
+            ARCH=arm64 \
+            CC="/usr/bin/ccache clang" \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-android- \
+            CROSS_COMPILE_ARM32=arm-linux-androideabi- \
+            CROSS_COMPILE_COMPAT=arm-linux-androideabi- \
+            Image.gz-dtb dtbs
+
+      - name: Save kernel ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-k49-${{ github.run_id }}
+
+      - name: Upload Image.gz-dtb
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-image-${{ github.run_id }}
+          path: /home/runner/kbuild/out/arch/arm64/boot/Image.gz-dtb
