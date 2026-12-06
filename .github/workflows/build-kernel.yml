@@ -59,7 +59,11 @@ jobs:
             /home/runner/kbuild/toolchains/gcc32
 
       - name: Build kernel Image.gz-dtb
+        env:
+          CCACHE_DIR: /home/runner/.ccache
+          CCACHE_MAXSIZE: 4G
         run: |
+          mkdir -p /home/runner/.ccache
           cd /home/runner/kbuild/kernel
           export PATH="/home/runner/kbuild/toolchains/clang/bin:/home/runner/kbuild/toolchains/gcc64/bin:/home/runner/kbuild/toolchains/gcc32/bin:$PATH"
           export LD_LIBRARY_PATH="/home/runner/kbuild/toolchains/clang/lib64:${LD_LIBRARY_PATH:-}"
