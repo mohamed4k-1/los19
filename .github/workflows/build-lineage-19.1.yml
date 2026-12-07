@@ -142,7 +142,16 @@ jobs:
           repo init -u https://github.com/LineageOS/android.git -b lineage-19.1 --depth=1 --git-lfs
           mkdir -p .repo/local_manifests
           cp "${{ github.workspace }}/local_manifests/karatep.xml" .repo/local_manifests/karatep.xml
-          repo sync -c -j12 --force-sync --no-clone-bundle --no-tags --optimized-fetch
+          for attempt in 1 2 3; do
+            if repo sync -c -j6 --force-sync --no-clone-bundle --no-tags --optimized-fetch; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "repo sync failed (attempt $attempt), retrying in 30s..."
+            sleep 30
+          done
           python3 "${{ github.workspace }}/scripts/apply_patches.py" /home/runner/los19
 
       - name: Build LineageOS 19.1 (${{ github.event.inputs.build_target }})
