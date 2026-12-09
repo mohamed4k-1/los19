@@ -27,9 +27,9 @@ print((Path(__file__).resolve().parents[2] / ".build-manifest-snapshot.xml").rea
 PY
 chmod +x .repo/repo/repo
 rm -rf prebuilts/*/darwin-x86 prebuilts/clang/host/darwin-x86
-rm -rf hardware/qcom-caf/msm8953 hardware/qcom-caf/msm8998 \
-       hardware/qcom-caf/sdm845 hardware/qcom-caf/sm8150 \
-       hardware/qcom-caf/sm8250 hardware/qcom-caf/sm8350
+rm -rf hardware/qcom-caf/msm8953 hardware/qcom-caf/msm8996/display \
+       hardware/qcom-caf/msm8998 hardware/qcom-caf/sdm845 \
+       hardware/qcom-caf/sm8150 hardware/qcom-caf/sm8250 hardware/qcom-caf/sm8350
 df -h .
 
 export BUILD_USERNAME="${BUILD_USERNAME:-mohamed4k-1}"
