@@ -222,9 +222,26 @@ jobs:
 
       - name: Publish GitHub Release
         if: success() && steps.artifacts.outputs.has_files == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.inputs.device || 'karatep' }}-${{ steps.artifacts.outputs.tag_target }}-${{ github.run_id }}
-          name: "LineageOS 19.1 ${{ github.event.inputs.device || 'karatep' }} (${{ steps.artifacts.outputs.tag_target }} #${{ github.run_number }})"
-          prerelease: true
-          files: /home/runner/los19/release_out/*
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.event.inputs.device || 'karatep' }}-${{ steps.artifacts.outputs.tag_target }}-${{ github.run_id }}
+          REL_NAME: "LineageOS 19.1 ${{ github.event.inputs.device || 'karatep' }} (${{ steps.artifacts.outputs.tag_target }} #${{ github.run_number }})"
+        run: |
+          for attempt in 1 2 3; do
+            if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+              if gh release upload "$TAG_NAME" /home/runner/los19/release_out/* --clobber; then
+                exit 0
+              fi
+            else
+              if gh release create "$TAG_NAME" /home/runner/los19/release_out/* \
+                --target "${{ github.sha }}" \
+                --title "$REL_NAME" \
+                --notes "Built from commit ${{ github.sha }}" \
+                --prerelease; then
+                exit 0
+              fi
+            fi
+            echo "Release publish failed (attempt $attempt), retrying in 10s..."
+            sleep 10
+          done
+          exit 1
