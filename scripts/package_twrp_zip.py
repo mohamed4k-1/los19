@@ -83,19 +83,32 @@ def api_get_json(url: str, token: str) -> object:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def find_release(releases: list, kind: str, run_id: str) -> dict:
-    prefix = f"karatep-{kind}-"
-    if run_id:
-        want = f"{prefix}{run_id}"
-        for rel in releases:
-            if rel.get("tag_name") == want:
-                return rel
-        raise RuntimeError(f"Release tag not found: {want}")
+def has_any_asset(rel: dict, names: list[str]) -> bool:
+    asset_names = {a.get("name") for a in rel.get("assets", [])}
+    return any(n in asset_names for n in names)
 
-    for rel in releases:
-        if rel.get("tag_name", "").startswith(prefix) and rel.get("assets"):
-            return rel
-    raise RuntimeError(f"No release with assets found matching {prefix}*")
+
+def find_release(releases: list, kind: str, asset_names: list[str], run_id: str) -> dict:
+    # GitHub /releases order reflects tag commit date rather than publish time,
+    # so sort newest-published first and skip packaged TWRP zip releases.
+    ordered = sorted(
+        (
+            r for r in releases
+            if not r.get("tag_name", "").startswith("karatep-twrp-") and has_any_asset(r, asset_names)
+        ),
+        key=lambda r: r.get("published_at") or r.get("created_at") or "",
+        reverse=True,
+    )
+    if run_id:
+        for rel in ordered:
+            tag = rel.get("tag_name", "")
+            if tag == f"karatep-{kind}-{run_id}" or tag.endswith(f"-{run_id}"):
+                return rel
+        raise RuntimeError(f"Release with {asset_names} not found for run_id={run_id}")
+
+    if ordered:
+        return ordered[0]
+    raise RuntimeError(f"No release with assets {asset_names} found")
 
 
 def download_asset(rel: dict, names: list[str], dest_dir: Path, repo: str, token: str) -> Path:
@@ -163,9 +176,9 @@ def main() -> int:
     if not isinstance(releases, list):
         raise RuntimeError(f"Unexpected releases response: {releases}")
 
-    boot_rel = find_release(releases, "bootimage", boot_id)
-    vendor_rel = find_release(releases, "vendorimage", vendor_id)
-    system_rel = find_release(releases, "systemimage", system_id)
+    boot_rel = find_release(releases, "bootimage", ["boot.img"], boot_id)
+    vendor_rel = find_release(releases, "vendorimage", ["vendor.img", "vendor.img.gz"], vendor_id)
+    system_rel = find_release(releases, "systemimage", ["system.img", "system.img.gz"], system_id)
 
     summary = (
         f"Packaged from:\n"
