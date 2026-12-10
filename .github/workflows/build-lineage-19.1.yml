@@ -1,4 +1,4 @@
-name: Build LineageOS 19.1 (karatep)
+name: Build LineageOS 19.1 (karatep / karate)
 
 permissions:
   contents: write
@@ -7,6 +7,14 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      device:
+        description: "Device codename"
+        required: true
+        default: "karatep"
+        type: choice
+        options:
+          - "karatep"
+          - "karate"
       build_target:
         description: "Primary Make/Ninja target (e.g. bootimage, vendorimage, camera.msm8937, bacon)"
         required: true
@@ -37,7 +45,7 @@ on:
 
 jobs:
   build:
-    name: Build LineageOS 19.1 for karatep
+    name: Build LineageOS 19.1 for ${{ github.event.inputs.device || 'karatep' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 360
 
@@ -132,8 +140,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: /home/runner/.ccache
-          key: ccache-los19-karatep-${{ github.run_id }}
+          key: ccache-los19-${{ github.event.inputs.device || 'karatep' }}-${{ github.run_id }}
           restore-keys: |
+            ccache-los19-${{ github.event.inputs.device || 'karatep' }}-
             ccache-los19-karatep-
 
       - name: Sync LineageOS 19.1 and karatep trees
@@ -157,6 +166,7 @@ jobs:
       - name: Build LineageOS 19.1 (${{ github.event.inputs.build_target }})
         timeout-minutes: 330
         env:
+          DEVICE_CODENAME: ${{ github.event.inputs.device || 'karatep' }}
           PRECHECK_TARGETS: ${{ github.event.inputs.precheck_targets }}
           BUILD_TARGET: ${{ github.event.inputs.build_target }}
           BUILD_TYPE: ${{ github.event.inputs.build_type }}
@@ -170,7 +180,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: /home/runner/.ccache
-          key: ccache-los19-karatep-${{ github.run_id }}
+          key: ccache-los19-${{ github.event.inputs.device || 'karatep' }}-${{ github.run_id }}
 
       - name: Upload error.log on failure
         if: failure()
@@ -184,10 +194,11 @@ jobs:
         if: success()
         id: artifacts
         env:
+          DEVICE_CODENAME: ${{ github.event.inputs.device || 'karatep' }}
           RAW_TARGET: ${{ github.event.inputs.build_target }}
         run: |
           mkdir -p /home/runner/los19/release_out
-          OUT_DIR="/home/runner/los19/out/target/product/karatep"
+          OUT_DIR="/home/runner/los19/out/target/product/${DEVICE_CODENAME}"
           for f in "$OUT_DIR"/lineage-19.1-*.zip "$OUT_DIR"/boot.img "$OUT_DIR"/recovery.img "$OUT_DIR"/vendor.img "$OUT_DIR"/system.img; do
             if [ -f "$f" ]; then
               mv -v "$f" /home/runner/los19/release_out/
@@ -213,7 +224,7 @@ jobs:
         if: success() && steps.artifacts.outputs.has_files == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: karatep-${{ steps.artifacts.outputs.tag_target }}-${{ github.run_id }}
-          name: "LineageOS 19.1 karatep (${{ steps.artifacts.outputs.tag_target }} #${{ github.run_number }})"
+          tag_name: ${{ github.event.inputs.device || 'karatep' }}-${{ steps.artifacts.outputs.tag_target }}-${{ github.run_id }}
+          name: "LineageOS 19.1 ${{ github.event.inputs.device || 'karatep' }} (${{ steps.artifacts.outputs.tag_target }} #${{ github.run_number }})"
           prerelease: true
           files: /home/runner/los19/release_out/*

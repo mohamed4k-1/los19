@@ -1,4 +1,4 @@
-name: Package TWRP Flashable Zip (karatep)
+name: Package TWRP Flashable Zip (karatep / karate)
 
 permissions:
   contents: write
@@ -6,6 +6,14 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      device:
+        description: "Device codename"
+        required: true
+        default: "karatep"
+        type: choice
+        options:
+          - "karatep"
+          - "karate"
       boot_run_id:
         description: "Optional bootimage run ID (leave empty for latest)"
         required: false
@@ -24,7 +32,7 @@ on:
 
 jobs:
   package:
-    name: Package lineageos-19.1-karatep.zip
+    name: Package lineageos-19.1-${{ github.event.inputs.device || 'karatep' }}.zip
     runs-on: ubuntu-22.04
     timeout-minutes: 30
 
@@ -39,21 +47,22 @@ jobs:
           sudo apt-get install -y android-sdk-libsparse-utils zip gzip
           df -h
 
-      - name: Package lineageos-19.1-karatep.zip
+      - name: Package lineageos-19.1-${{ github.event.inputs.device || 'karatep' }}.zip
         env:
+          DEVICE_CODENAME: ${{ github.event.inputs.device || 'karatep' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BOOT_RUN_ID: ${{ github.event.inputs.boot_run_id }}
           VENDOR_RUN_ID: ${{ github.event.inputs.vendor_run_id }}
           SYSTEM_RUN_ID: ${{ github.event.inputs.system_run_id }}
         run: |
           mkdir -p /tmp/twrp_work /tmp/twrp_out
-          python3 "${{ github.workspace }}/scripts/package_twrp_zip.py" /tmp/twrp_work /tmp/twrp_out/lineageos-19.1-karatep.zip
+          python3 "${{ github.workspace }}/scripts/package_twrp_zip.py" /tmp/twrp_work "/tmp/twrp_out/lineageos-19.1-${DEVICE_CODENAME}.zip"
 
       - name: Publish TWRP Zip Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: karatep-twrp-${{ github.run_id }}
-          name: "LineageOS 19.1 karatep TWRP (#${{ github.run_number }})"
+          tag_name: ${{ github.event.inputs.device || 'karatep' }}-twrp-${{ github.run_id }}
+          name: "LineageOS 19.1 ${{ github.event.inputs.device || 'karatep' }} TWRP (#${{ github.run_number }})"
           body_path: /tmp/twrp_work/release_notes.txt
           prerelease: true
-          files: /tmp/twrp_out/lineageos-19.1-karatep.zip
+          files: /tmp/twrp_out/lineageos-19.1-${{ github.event.inputs.device || 'karatep' }}.zip

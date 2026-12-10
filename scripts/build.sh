@@ -4,6 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROM_DIR="${1:?Usage: build.sh <rom_dir>}"
 PRECHECK_TARGETS="${PRECHECK_TARGETS:-}"
+DEVICE_CODENAME="${DEVICE_CODENAME:-karatep}"
 BUILD_TARGET="${BUILD_TARGET:-bacon}"
 BUILD_TYPE="${BUILD_TYPE:-userdebug}"
 WITH_DEXPREOPT_FLAG="${WITH_DEXPREOPT_FLAG:-false}"
@@ -59,7 +60,7 @@ free -h || true
 
 set +u
 source build/envsetup.sh
-lunch "lineage_karatep-${BUILD_TYPE}"
+lunch "lineage_${DEVICE_CODENAME}-${BUILD_TYPE}"
 
 run_mka() {
     # Stream through quiet log filter so GitHub UI never truncates while pipefail preserves mka status.
@@ -89,4 +90,4 @@ df -h .
 if [[ "$USE_CCACHE" == "1" ]] && [[ -n "$CCACHE_EXEC" ]]; then
     "$CCACHE_EXEC" -s || true
 fi
-ls -lh out/target/product/karatep/*.img out/target/product/karatep/lineage-*.zip 2>/dev/null || true
+ls -lh out/target/product/${DEVICE_CODENAME}/*.img out/target/product/${DEVICE_CODENAME}/lineage-*.zip 2>/dev/null || true

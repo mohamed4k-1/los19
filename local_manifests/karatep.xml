@@ -16,6 +16,12 @@
            revision="refs/heads/lineage-19.1-k4.9"
            clone-depth="1" />
 
+  <project path="device/lenovo/karate"
+           name="android_device_lenovo_karate"
+           remote="mohamed4k-1"
+           revision="refs/heads/lineage-19.1-k4.9"
+           clone-depth="1" />
+
   <project path="device/lenovo/karate-common"
            name="android_device_lenovo_karate-common"
            remote="mohamed4k-1"

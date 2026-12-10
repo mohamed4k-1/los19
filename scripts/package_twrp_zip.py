@@ -32,7 +32,7 @@ abort() {
 }
 
 ui_print "========================================="
-ui_print " LineageOS 19.1 (karatep) TWRP Flasher"
+ui_print " LineageOS 19.1 (__DEVICE__) TWRP Flasher"
 ui_print "========================================="
 
 if [ -d /dev/block/bootdevice/by-name ]; then
@@ -88,13 +88,15 @@ def has_any_asset(rel: dict, names: list[str]) -> bool:
     return any(n in asset_names for n in names)
 
 
-def find_release(releases: list, kind: str, asset_names: list[str], run_id: str) -> dict:
+def find_release(releases: list, device: str, kind: str, asset_names: list[str], run_id: str) -> dict:
     # GitHub /releases order reflects tag commit date rather than publish time,
     # so sort newest-published first and skip packaged TWRP zip releases.
     ordered = sorted(
         (
             r for r in releases
-            if not r.get("tag_name", "").startswith("karatep-twrp-") and has_any_asset(r, asset_names)
+            if r.get("tag_name", "").startswith(f"{device}-")
+            and not r.get("tag_name", "").startswith(f"{device}-twrp-")
+            and has_any_asset(r, asset_names)
         ),
         key=lambda r: r.get("published_at") or r.get("created_at") or "",
         reverse=True,
@@ -102,9 +104,9 @@ def find_release(releases: list, kind: str, asset_names: list[str], run_id: str)
     if run_id:
         for rel in ordered:
             tag = rel.get("tag_name", "")
-            if tag == f"karatep-{kind}-{run_id}" or tag.endswith(f"-{run_id}"):
+            if tag == f"{device}-{kind}-{run_id}" or tag.endswith(f"-{run_id}"):
                 return rel
-        raise RuntimeError(f"Release with {asset_names} not found for run_id={run_id}")
+        raise RuntimeError(f"Release for {device} with {asset_names} not found for run_id={run_id}")
 
     if ordered:
         return ordered[0]
@@ -168,6 +170,7 @@ def main() -> int:
     work_dir = Path(sys.argv[1]).resolve()
     out_zip = Path(sys.argv[2]).resolve()
 
+    device = os.environ.get("DEVICE_CODENAME", "karatep").strip() or "karatep"
     boot_id = os.environ.get("BOOT_RUN_ID", "").strip()
     vendor_id = os.environ.get("VENDOR_RUN_ID", "").strip()
     system_id = os.environ.get("SYSTEM_RUN_ID", "").strip()
@@ -176,9 +179,9 @@ def main() -> int:
     if not isinstance(releases, list):
         raise RuntimeError(f"Unexpected releases response: {releases}")
 
-    boot_rel = find_release(releases, "bootimage", ["boot.img"], boot_id)
-    vendor_rel = find_release(releases, "vendorimage", ["vendor.img", "vendor.img.gz"], vendor_id)
-    system_rel = find_release(releases, "systemimage", ["system.img", "system.img.gz"], system_id)
+    boot_rel = find_release(releases, device, "bootimage", ["boot.img"], boot_id)
+    vendor_rel = find_release(releases, device, "vendorimage", ["vendor.img", "vendor.img.gz"], vendor_id)
+    system_rel = find_release(releases, device, "systemimage", ["system.img", "system.img.gz"], system_id)
 
     summary = (
         f"Packaged from:\n"
@@ -194,7 +197,7 @@ def main() -> int:
     meta.mkdir(parents=True, exist_ok=True)
 
     upd_bin = meta / "update-binary"
-    upd_bin.write_text(UPDATE_BINARY, encoding="utf-8")
+    upd_bin.write_text(UPDATE_BINARY.replace("__DEVICE__", device), encoding="utf-8")
     upd_bin.chmod(upd_bin.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     (meta / "updater-script").write_text("# Dummy file; flashing handled by update-binary\n", encoding="utf-8")
 
