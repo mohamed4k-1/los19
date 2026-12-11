@@ -163,6 +163,21 @@ jobs:
           done
           python3 "${{ github.workspace }}/scripts/apply_patches.py" /home/runner/los19
 
+      - name: Restore private signing keys (if configured)
+        env:
+          SIGNING_KEYS_B64: ${{ secrets.SIGNING_KEYS_B64 }}
+        run: |
+          if [ -n "${SIGNING_KEYS_B64:-}" ]; then
+            KEYS_DIR="/home/runner/los19/vendor/lineage-priv/keys"
+            mkdir -p "$KEYS_DIR"
+            chmod 700 "$KEYS_DIR"
+            printf '%s' "$SIGNING_KEYS_B64" | tr -d '\r\n' | base64 -d | tar -xzf - --no-same-owner -C "$KEYS_DIR"
+            test -f "$KEYS_DIR/keys.mk"
+            echo "Restored private signing keys into vendor/lineage-priv/keys."
+          else
+            echo "SIGNING_KEYS_B64 secret not set; falling back to default AOSP testkey."
+          fi
+
       - name: Build LineageOS 19.1 (${{ github.event.inputs.build_target }})
         timeout-minutes: 330
         env:

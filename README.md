@@ -81,3 +81,10 @@ Both `karate` and `karatep` share a single local manifest: [`local_manifests/kar
 ### 3. Fast Kernel Check ([`.github/workflows/build-kernel.yml`](.github/workflows/build-kernel.yml))
 - Builds `Image.gz-dtb` and `dtbs` standalone using LineageOS Clang `r416183b` + GCC 4.9 toolchains.
 - Accepts `kernel_repo` (`mohamed4k-1/k6_4.9`), `kernel_branch` (`lineage-19.1` or `lineage-19.1-bakasu`), and `defconfig` (`karatep-perf_defconfig` or `karate-perf_defconfig`).
+
+## Private ROM Signing (`SIGNING_KEYS_B64`)
+
+- CI keeps private signing keys out of the public repository via the GitHub Actions repository secret `SIGNING_KEYS_B64` (base64-encoded `.tar.gz` of `vendor/lineage-priv/keys/`).
+- When `SIGNING_KEYS_B64` is present, [`.github/workflows/build-lineage-19.1.yml`](.github/workflows/build-lineage-19.1.yml) extracts `keys.mk` and the `.pk8`/`.x509.pem` key pairs into `vendor/lineage-priv/keys/` (`PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/lineage-priv/keys/releasekey`), which LineageOS's `vendor/lineage/config/common.mk` automatically includes.
+- Inline `mka` builds signed with custom keys report `dev-keys` in `ro.build.tags` (standard AOSP/LineageOS behavior when not post-processed with `sign_target_files_apks`), while all system APKs and `otacerts` are signed with your private keys instead of AOSP's public `testkey`.
+- Note: switching from `testkey`-signed builds to privately signed builds normally requires a clean flash / **Format Data** (different system app signatures). Keep your keys tarball backed up safely so future updates remain seamless.
