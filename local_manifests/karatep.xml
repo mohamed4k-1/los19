@@ -9,7 +9,7 @@
   <remote name="mi-thorium"
           fetch="https://github.com/Mi-Thorium/" />
 
-  <!-- Lenovo K6 Note (karatep) LineageOS 19.1 trees (k4.9) -->
+  <!-- Lenovo K6 / K6 Note (karate / karatep) LineageOS 19.1 trees (k4.9) -->
   <project path="device/lenovo/karatep"
            name="android_device_lenovo_karatep"
            remote="mohamed4k-1"

@@ -16,7 +16,7 @@ on:
           - "karatep"
           - "karate"
       build_target:
-        description: "Primary Make/Ninja target (e.g. bootimage, vendorimage, camera.msm8937, bacon)"
+        description: "Primary Make/Ninja target (e.g. bootimage, vendorimage, systemimage, camera.msm8937, bacon)"
         required: true
         default: "bacon"
         type: string
@@ -145,7 +145,7 @@ jobs:
             ccache-los19-${{ github.event.inputs.device || 'karatep' }}-
             ccache-los19-karatep-
 
-      - name: Sync LineageOS 19.1 and karatep trees
+      - name: Sync LineageOS 19.1 and device trees
         run: |
           cd /home/runner/los19
           repo init -u https://github.com/LineageOS/android.git -b lineage-19.1 --depth=1 --git-lfs

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply minimal LineageOS 19.1 legacy kernel 3.18 compatibility patches."""
+"""Apply LineageOS 19.1 compatibility, Soong debug-info, and Health HAL patches."""
 
 from pathlib import Path
 import sys
